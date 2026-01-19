@@ -1,0 +1,48 @@
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: collinson-postgres
+    environment:
+      POSTGRES_USER: api_user
+      POSTGRES_PASSWORD: api_password
+      POSTGRES_DB: collinson_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - api-collinson
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U api_user"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build: .
+    container_name: collinson-api
+    command: npm run dev
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USER: api_user
+      DB_PASSWORD: api_password
+      DB_NAME: collinson_db
+      OPEN_METEO_GEOCODING_API_URL: ${OPEN_METEO_GEOCODING_API_URL:-https://geocoding-api.open-meteo.com/v1/search}
+      OPEN_METEO_WEATHER_API_URL: ${OPEN_METEO_WEATHER_API_URL:-https://api.open-meteo.com/v1/forecast}
+    ports:
+      - "3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - api-collinson
+
+volumes:
+  postgres_data:
+
+networks:
+  api-collinson:
+    driver: bridge
